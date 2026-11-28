@@ -103,6 +103,9 @@ class Project_Streaming:
         self.vecinos_genero = {}    # id -> [ids del mismo género favorito]
         self.recomendaciones = {}
         self.filas_extra = {}       # id -> filas por director, actor y popularidad
+        # Sesión del navegador (cantidad, semilla, vistas agregadas) con la que se
+        # construyó el estado actual; None = modo local, estado guardado en SQLite
+        self.sesion = None
         crear_tablas()
 
     def iniciar(self):
@@ -118,6 +121,39 @@ class Project_Streaming:
         self.asignar_peliculas()
         self.guardar()
         self.actualizar()
+        self.sesion = None  # modo local: el estado vuelve a ser el de la base
+
+    def asegurar_sesion(self, cantidad, semilla, vistas):
+        """Deja el estado igual a la sesión que envía el navegador.
+
+        En Vercel hay varias copias (instancias) del backend que no comparten
+        memoria ni base de datos. Por eso el navegador guarda su sesión
+        (cantidad de usuarios, semilla y las películas que marcó como vistas) y
+        la envía en cada petición. Con la misma semilla, random genera siempre
+        los mismos usuarios y vistas, así que cualquier instancia reconstruye
+        exactamente el mismo grafo.
+
+        vistas: lista de (id_usuario, movie_id) en el orden en que se marcaron.
+        Si es la misma sesión y solo hay vistas nuevas al final, se agregan
+        esas; si cambió la cantidad o la semilla, se genera todo de nuevo.
+        """
+        if self.sesion is not None and self.sesion[:2] == (cantidad, semilla) \
+                and vistas[:len(self.sesion[2])] == self.sesion[2]:
+            nuevas = vistas[len(self.sesion[2]):]
+            if not nuevas:
+                return  # ya está construida
+        else:
+            random.seed(semilla)
+            Faker.seed(semilla)
+            self.generar_usuarios(cantidad)
+            self.asignar_peliculas()
+            nuevas = vistas
+
+        for id_usuario, movie_id in nuevas:
+            if id_usuario in self.usuarios_registrados and movie_id in peliculas_por_id:
+                self.usuarios_registrados[id_usuario].ver_pelicula(peliculas_por_id[movie_id])
+        self.actualizar()
+        self.sesion = (cantidad, semilla, list(vistas))
 
     def actualizar(self):
         """Recalcula géneros favoritos, grafo y recomendaciones."""
@@ -183,11 +219,16 @@ class Project_Streaming:
         nueva = len(usuario.get_peliculasVistas()) > cantidad_antes
 
         if nueva:
-            with conectar() as con:
-                con.execute(
-                    "INSERT OR IGNORE INTO vistas (usuario_id, movie_id) VALUES (?, ?)",
-                    (id_usuario, movie_id),
-                )
+            if self.sesion is None:
+                # Modo local: se guarda en la base
+                with conectar() as con:
+                    con.execute(
+                        "INSERT OR IGNORE INTO vistas (usuario_id, movie_id) VALUES (?, ?)",
+                        (id_usuario, movie_id),
+                    )
+            else:
+                # Modo sesión: el navegador agregará esta vista a su sesión
+                self.sesion[2].append((id_usuario, movie_id))
             self.actualizar()
 
         return {

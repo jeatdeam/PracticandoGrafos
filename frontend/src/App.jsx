@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { borrarSesion, leerSesion, nuevaSesion } from './sesion'
 import Setup from './components/Setup'
 import ProfileSelect from './components/ProfileSelect'
 import Navbar from './components/Navbar'
@@ -23,24 +24,42 @@ export default function App() {
   const [busqueda, setBusqueda] = useState({ texto: '', campo: '' })
   const temporizador = useRef(null)
 
-  const cargarUsuarios = () =>
-    api
+  // Sin sesión en el navegador todavía no hay usuarios: se muestra el menú de generar
+  const cargarUsuarios = () => {
+    if (!leerSesion()) {
+      setUsuarios([])
+      setCargado(true)
+      return Promise.resolve()
+    }
+    return api
       .usuarios()
       .then((lista) => {
         setUsuarios(lista)
         setCargado(true)
       })
       .catch((e) => setError(e.message))
+  }
 
   useEffect(() => {
     cargarUsuarios()
   }, [version])
 
+  // Generar = nueva sesión con una semilla al azar; el backend crea los usuarios
+  // a partir de ella en cada petición (ver sesion.js)
   const regenerar = async (cantidad) => {
-    await api.regenerar(cantidad)
+    nuevaSesion(cantidad)
     setPerfilId(null)
     setConfigurado(true)
     setVersion((v) => v + 1)
+  }
+
+  // Volver al menú de generar borra la sesión y sus usuarios
+  const volverAlMenu = () => {
+    borrarSesion()
+    setUsuarios([])
+    setPerfilId(null)
+    setVista('inicio')
+    setConfigurado(false)
   }
 
   const mostrarAviso = (texto) => {
@@ -77,7 +96,7 @@ export default function App() {
   }
 
   if (perfilId === null) {
-    return <ProfileSelect usuarios={usuarios} onElegir={setPerfilId} onConfigurar={() => setConfigurado(false)} />
+    return <ProfileSelect usuarios={usuarios} onElegir={setPerfilId} onConfigurar={volverAlMenu} />
   }
 
   const perfil = usuarios.find((u) => u.id === perfilId)
@@ -94,11 +113,7 @@ export default function App() {
         // El logo lleva al inicio: la pantalla donde se elige cuántos usuarios usar
         busqueda={busqueda}
         onBuscar={setBusqueda}
-        onLogo={() => {
-          setPerfilId(null)
-          setVista('inicio')
-          setConfigurado(false)
-        }}
+        onLogo={volverAlMenu}
       />
       {vista === 'inicio' && (
         <Browse
