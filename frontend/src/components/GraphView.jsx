@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { COLOR_GENERO } from '../colores'
 import Grafo3D from './Grafo3D'
@@ -21,6 +21,32 @@ export default function GraphView({ perfilId, usuarios }) {
   const [paso, setPaso] = useState(0)
   // Cada clic en "Restablecer vista" suma 1 y el grafo vuelve a su encuadre
   const [reinicio, setReinicio] = useState(0)
+  // Pausa del movimiento y pantalla completa (para explicar el grafo)
+  const [pausado, setPausado] = useState(false)
+  const [completa, setCompleta] = useState(false)
+  const cuerpo = useRef(null)
+  // "Pantalla completa": el grafo ocupa toda la página (CSS) y, si el navegador
+  // lo permite, también toda la pantalla. Esc o "Reducir" lo devuelven
+  useEffect(() => {
+    if (!completa) return
+    const alSalir = () => !document.fullscreenElement && setCompleta(false)
+    const alTecla = (e) => e.key === 'Escape' && setCompleta(false)
+    document.addEventListener('fullscreenchange', alSalir)
+    window.addEventListener('keydown', alTecla)
+    return () => {
+      document.removeEventListener('fullscreenchange', alSalir)
+      window.removeEventListener('keydown', alTecla)
+    }
+  }, [completa])
+  const alternarCompleta = () => {
+    if (completa) {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+      setCompleta(false)
+    } else {
+      setCompleta(true)
+      document.documentElement.requestFullscreen?.().catch(() => {})
+    }
+  }
   // Género elegido en la lista de géneros ('' = todos): en el grafo completo
   // agranda su figura (la lista solo se muestra en ese modo)
   const [generoFiltro, setGeneroFiltro] = useState('')
@@ -198,7 +224,7 @@ export default function GraphView({ perfilId, usuarios }) {
         </div>
       </div>
 
-      <div className={`grafo-cuerpo ${esRecorrido ? 'con-panel' : ''}`}>
+      <div ref={cuerpo} className={`grafo-cuerpo ${esRecorrido ? 'con-panel' : ''} ${completa ? 'maximizado' : ''}`}>
         <div className="grafo-lienzo">
           <Grafo3D
             datos={datosVista}
@@ -208,6 +234,7 @@ export default function GraphView({ perfilId, usuarios }) {
             recorrido={estado}
             onListo={setGrafoListo}
             reinicio={reinicio}
+            pausado={pausado}
             enfocarGenero={modo === 'completo' ? generoFiltro : ''}
             // El grafo completo se muestra un 50% más grande (la red simplificada,
             // más extendida, en tamaño normal para que entre entera)
@@ -219,9 +246,17 @@ export default function GraphView({ perfilId, usuarios }) {
               <CargandoEsfera tamano={130} texto="Dibujando el grafo..." />
             </div>
           )}
-          <button className="grafo-restablecer" onClick={() => setReinicio(reinicio + 1)} title="Volver a la vista inicial">
-            ⟲ Restablecer vista
-          </button>
+          <div className="grafo-botones">
+            <button className="grafo-restablecer grafo-icono" onClick={() => setPausado(!pausado)} title={pausado ? 'Reanudar' : 'Pausar'} aria-label={pausado ? 'Reanudar' : 'Pausar'}>
+              {pausado ? '▶' : '❚❚'}
+            </button>
+            <button className="grafo-restablecer grafo-icono" onClick={() => setReinicio(reinicio + 1)} title="Restablecer vista" aria-label="Restablecer vista">
+              ⟲
+            </button>
+            <button className="grafo-restablecer grafo-icono" onClick={alternarCompleta} title={completa ? 'Reducir' : 'Pantalla completa'} aria-label={completa ? 'Reducir' : 'Pantalla completa'}>
+              {completa ? '⤡' : '⤢'}
+            </button>
+          </div>
           <div className="grafo-stats">
             <span><b>{totalUsuarios}</b> usuarios</span>
             <span><b>{conexiones}</b> aristas entre usuarios</span>
