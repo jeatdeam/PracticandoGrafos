@@ -22,7 +22,7 @@ export default function GraphView({ perfilId, usuarios }) {
   // Cada clic en "Restablecer vista" suma 1 y el grafo vuelve a su encuadre
   const [reinicio, setReinicio] = useState(0)
   // Género elegido en la lista de géneros ('' = todos): en el grafo completo
-  // agranda su figura; en sub-grafo/BFS/DFS salta a un usuario de ese género
+  // agranda su figura (la lista solo se muestra en ese modo)
   const [generoFiltro, setGeneroFiltro] = useState('')
   // El grafo 3D ya terminó de dibujarse y se ve: recién ahí arranca el recorrido
   const [grafoListo, setGrafoListo] = useState(false)
@@ -134,17 +134,6 @@ export default function GraphView({ perfilId, usuarios }) {
     return [...cuenta].sort((a, b) => a[0].localeCompare(b[0]))
   }, [usuarios])
 
-  // Al elegir un género en sub-grafo/BFS/DFS, si el usuario elegido no es de
-  // ese género se salta al primero que sí lo es
-  const elegirGenero = (genero) => {
-    setGeneroFiltro(genero)
-    if (!genero || modo === 'completo') return
-    const elegido = esSub ? subId : inicioId
-    if (usuarios.find((u) => u.id === elegido && generoDe(u) === genero)) return
-    const primero = usuarios.find((u) => generoDe(u) === genero)
-    if (primero) (esSub ? setSubId : setInicioId)(primero.id)
-  }
-
   const verSubGrafo = (id) => {
     setSubId(id)
     setModo('sub')
@@ -175,32 +164,36 @@ export default function GraphView({ perfilId, usuarios }) {
             <button className={modo === 'dfs' ? 'activo' : ''} onClick={() => setModo('dfs')}>DFS</button>
             <button className={modo === 'kruskal' ? 'activo' : ''} onClick={() => setModo('kruskal')}>Red simplificada</button>
           </div>
-          {/* Lista de todos los usuarios: en grafo completo o sub-grafo abre el
-              sub-grafo del elegido; en BFS/DFS lo usa como nodo inicial */}
-          <select
-            className="selector"
-            // En el grafo completo muestra al usuario del perfil del que venimos
-            value={esSub ? subId : esRecorrido ? inicioId : perfilId}
-            onChange={(e) => (esRecorrido ? setInicioId : verSubGrafo)(Number(e.target.value))}
-            aria-label={esRecorrido ? 'Usuario inicial del recorrido' : 'Buscar el sub-grafo de un usuario'}
-          >
-            {usuarios.map((u) => (
+          {/* Lista de usuarios: solo en sub-grafo (cuyo sub-grafo se muestra) y en
+              BFS/DFS (usuario inicial del recorrido) */}
+          {(esSub || esRecorrido) && (
+            <select
+              className="selector"
+              value={esSub ? subId : inicioId}
+              onChange={(e) => (esRecorrido ? setInicioId : verSubGrafo)(Number(e.target.value))}
+              aria-label={esRecorrido ? 'Usuario inicial del recorrido' : 'Buscar el sub-grafo de un usuario'}
+            >
+              {usuarios.map((u) => (
                 <option key={u.id} value={u.id}>
-                {esRecorrido ? 'Inicio: ' : ''}{u.id}. {u.nombre} {u.apellido}{u.id === perfilId ? ' (tú)' : ''} — {u.genero_favorito ?? 'sin películas'}
-              </option>
-            ))}
-          </select>
-          <select
-            className="selector"
-            value={generoFiltro}
-            onChange={(e) => elegirGenero(e.target.value)}
-            aria-label="Filtrar por género"
-          >
-            <option value="">Todos los géneros</option>
-            {generos.map(([g, n]) => (
-              <option key={g} value={g}>{g === SIN_GENERO ? 'Sin películas' : g} ({n})</option>
-            ))}
-          </select>
+                  {esRecorrido ? 'Inicio: ' : ''}{u.id}. {u.nombre} {u.apellido}{u.id === perfilId ? ' (tú)' : ''} — {u.genero_favorito ?? 'sin películas'}
+                </option>
+              ))}
+            </select>
+          )}
+          {/* Lista de géneros: solo en el grafo completo, para agrandar una figura */}
+          {modo === 'completo' && (
+            <select
+              className="selector"
+              value={generoFiltro}
+              onChange={(e) => setGeneroFiltro(e.target.value)}
+              aria-label="Agrandar la figura de un género"
+            >
+              <option value="">Todos los géneros</option>
+              {generos.map(([g, n]) => (
+                <option key={g} value={g}>{g === SIN_GENERO ? 'Sin películas' : g} ({n})</option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
