@@ -102,9 +102,24 @@ function aristaPunteada() {
   puntos.userData.punteada = true
   return puntos
 }
+// Etiqueta con el peso de una arista de la red simplificada (Kruskal)
+function etiquetaPeso(peso) {
+  const sprite = texto(peso.toFixed(2), 3.6, '#ffe08a', true)
+  sprite.backgroundColor = 'rgba(0,0,0,0.65)'
+  sprite.padding = 0.8
+  sprite.borderRadius = 1.5
+  sprite.userData.peso = true
+  return sprite
+}
+
 // Reparte los puntos a lo largo de la arista (la librería llama esto en
-// cada cuadro); devuelve false para las aristas normales
+// cada cuadro) o deja la etiqueta del peso en su punto medio; devuelve
+// false para las aristas normales
 function moverArista(obj, { start, end }) {
+  if (obj?.userData?.peso) {
+    obj.position.set((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2)
+    return true
+  }
   if (!obj?.userData?.punteada) return false
   const arr = obj.geometry.attributes.position.array
   for (let i = 0; i < PUNTOS_ARISTA; i++) {
@@ -508,13 +523,18 @@ export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, 
     recorrido?.arbol.has(`${extremo(l.target)}-${extremo(l.source)}`)
   const colorArista = useCallback((l) => {
     if (recorrido) {
-      if (enArbol(l)) return 'rgba(0,240,255,0.25)'
-      return l.tipo === 'genero' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.1)'
+      if (enArbol(l)) return 'rgba(0,240,255,0.5)'
+      return l.tipo === 'genero' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.22)'
     }
-    if (l.tipo !== 'genero') return 'rgba(255,255,255,0.16)'
-    return conAlfa(colorPorNodo.get(extremo(l.target)) ?? colorPorNodo.get(extremo(l.source)) ?? '#ffffff', 0.16)
+    if (l.tipo !== 'genero') return 'rgba(255,255,255,0.45)'
+    return conAlfa(colorPorNodo.get(extremo(l.target)) ?? colorPorNodo.get(extremo(l.source)) ?? '#ffffff', 0.85)
   }, [colorPorNodo, recorrido])
-  const objetoArista = useCallback((l) => (recorrido && enArbol(l) ? aristaPunteada() : null), [recorrido])
+  // Aristas con peso (red simplificada): etiqueta visible con el peso
+  const objetoArista = useCallback((l) => {
+    if (recorrido && enArbol(l)) return aristaPunteada()
+    if (typeof l.peso === 'number') return etiquetaPeso(l.peso)
+    return null
+  }, [recorrido])
 
   return (
     <div className={`grafo-canvas grafo-3d ${listo ? 'listo' : ''}`} ref={contenedor}>
