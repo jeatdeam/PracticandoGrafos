@@ -3,9 +3,8 @@
 Interfaz estilo Netflix (React) + API (FastAPI) sobre la lógica de grafos del proyecto.
 
 ```
-backend/    API en FastAPI (reutiliza usuario.py y peliculas_streaming_1000.csv)
-frontend/   React + Vite, grafo 2D con react-force-graph-2d
-main.py     versión original de consola
+backend/    API en FastAPI: grafo, BFS, DFS, Kruskal + UFDS, recomendaciones y dataset (peliculas_streaming_1000.csv)
+frontend/   React + Vite, grafo 3D con react-force-graph-3d y three.js
 ```
 
 ## Cómo ejecutar
