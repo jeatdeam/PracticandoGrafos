@@ -183,7 +183,7 @@ const sinEtiqueta = () => ''
 // Cuánto crecen las nubes de la figura enfocada
 const ESCALA_FOCO = 1.3
 
-export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, areaDer = 0, areaArriba = 0, areaAbajo = 0, alinear = 'centro', escala = 1, interactivo = false, recorrido = null, reinicio = 0, enfocarGenero = '', onListo }) {
+export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, areaDer = 0, areaArriba = 0, areaAbajo = 0, alinear = 'centro', escala = 1, interactivo = false, recorrido = null, reinicio = 0, enfocarGenero = '', pausado = false, onListo }) {
   const contenedor = useRef(null)
   const grafo = useRef(null)
   const ajustado = useRef(false)
@@ -208,6 +208,10 @@ export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, 
   }, [listo])
   // Quien pidió reducir el movimiento en su sistema ve el grafo quieto
   const moverse = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  // Botón de pausa: congela nodos, giro de cámara y bolitas (se puede seguir
+  // girando y acercando con el mouse para explicar)
+  const pausadoRef = useRef(pausado)
+  pausadoRef.current = pausado
 
   useEffect(() => {
     const observador = new ResizeObserver(([e]) =>
@@ -244,9 +248,9 @@ export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, 
     if (!controles) return
     controles.enableZoom = interactivo
     controles.enablePan = interactivo
-    controles.autoRotate = moverse
-    controles.autoRotateSpeed = 0.8
-  }, [montado, moverse, interactivo])
+    controles.autoRotate = moverse && !pausado
+    controles.autoRotateSpeed = 0.4
+  }, [montado, moverse, interactivo, pausado])
 
   // Fuerzas: distancias que dejan espacio entre nubes y una "flotación"
   // senoidal que no depende de alpha (no se apaga nunca).
@@ -257,18 +261,23 @@ export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, 
     if (moverse) {
       let nodos = []
       const flotar = () => {
+        // En pausa se anula la velocidad (esta fuerza corre al final), así los nodos quedan quietos
+        if (pausadoRef.current) {
+          for (const n of nodos) n.vx = n.vy = n.vz = 0
+          return
+        }
         const t = performance.now() / 1000
         for (const n of nodos) {
-          n.vx += Math.cos(t * n.velFlotar + n.faseFlotar) * 0.04
-          n.vy += Math.sin(t * n.velFlotar * 0.8 + n.faseFlotar) * 0.04
-          n.vz += Math.sin(t * n.velFlotar * 0.6 + n.faseFlotar * 2) * 0.04
+          n.vx += Math.cos(t * n.velFlotar + n.faseFlotar) * 0.02
+          n.vy += Math.sin(t * n.velFlotar * 0.8 + n.faseFlotar) * 0.02
+          n.vz += Math.sin(t * n.velFlotar * 0.6 + n.faseFlotar * 2) * 0.02
         }
       }
       flotar.initialize = (lista) => {
         nodos = lista
         nodos.forEach((n) => {
           n.faseFlotar ??= Math.random() * Math.PI * 2
-          n.velFlotar ??= 0.5 + Math.random() * 0.5
+          n.velFlotar ??= 0.3 + Math.random() * 0.3
         })
       }
       grafo.current.d3Force('flotar', flotar)
@@ -352,7 +361,7 @@ export default function Grafo3D({ datos, destacadoId, onNodeClick, areaIzq = 0, 
       cuadro = requestAnimationFrame(animar)
       const g = grafo.current
       if (!g) return
-      if (moverse) {
+      if (moverse && !pausadoRef.current) {
         const t = performance.now() / 1000
         datosGrafo.nodes.forEach((n) => n.__nube && animarNube(n.__nube, t))
       }
