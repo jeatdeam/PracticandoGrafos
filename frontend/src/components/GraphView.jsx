@@ -92,7 +92,8 @@ export default function GraphView({ perfilId, usuarios }) {
       const nodes = datos.nodes.map((n) => ({ id: n.id, label: n.label, tipo: n.tipo, genero: n.genero }))
       const links = [
         ...datos.links.filter((l) => l.tipo !== 'usuario').map((l) => ({ source: id(l.source), target: id(l.target), tipo: l.tipo })),
-        ...bosque.aristas.map((a) => ({ source: String(a.source), target: String(a.target), tipo: 'usuario' })),
+        // Cada arista del bosque lleva su peso (distancia de Jaccard) para mostrarlo en la línea
+        ...bosque.aristas.map((a) => ({ source: String(a.source), target: String(a.target), tipo: 'usuario', peso: a.peso })),
       ]
       return { nodes, links }
     }
