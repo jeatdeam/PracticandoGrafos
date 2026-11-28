@@ -1,4 +1,6 @@
-from fastapi import FastAPI, HTTPException, Query
+import threading
+
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from servicio import (
@@ -9,7 +11,34 @@ from servicio import (
     peliculas_por_id,
 )
 
-app = FastAPI(title="Streaming Grafos API")
+# Una sola reconstrucción a la vez dentro de esta instancia
+candado = threading.Lock()
+
+
+def sesion(
+    cantidad: int | None = Query(None, ge=MIN_USUARIOS, le=MAX_USUARIOS),
+    semilla: int | None = None,
+    vistas: str = "",
+):
+    """Sesión del navegador que llega en cada petición (?cantidad=&semilla=&vistas=).
+
+    vistas tiene el formato "id_usuario:movie_id,id_usuario:movie_id,...".
+    Si la petición no trae cantidad y semilla, se usa el estado guardado en el
+    servidor (modo local). Si las trae, el estado se reconstruye igual en
+    cualquier instancia (ver Project_Streaming.asegurar_sesion).
+    """
+    if cantidad is None or semilla is None:
+        return
+    try:
+        lista = [(int(u), m) for u, m in (par.split(":", 1) for par in vistas.split(",") if par)]
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Formato de vistas inválido")
+    with candado:
+        project_streaming.asegurar_sesion(cantidad, semilla, lista)
+
+
+# La sesión se aplica antes de todos los endpoints
+app = FastAPI(title="Streaming Grafos API", dependencies=[Depends(sesion)])
 
 app.add_middleware(
     CORSMiddleware,

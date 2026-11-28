@@ -22,11 +22,17 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
   // Fracción vertical libre arriba (navbar) y abajo (texto del perfil)
   const [vertical, setVertical] = useState({ arriba: 0, abajo: 0 })
 
+  // Si el perfil no se pudo cargar se muestra un aviso con "Reintentar"
+  // (antes se quedaba en "Cargando perfil..." para siempre)
+  const [falloCarga, setFalloCarga] = useState(false)
+  const [intento, setIntento] = useState(0)
+
   useEffect(() => {
-    api.usuario(perfilId).then(setDetalle)
-    api.subGrafo(perfilId).then(setSubGrafo)
+    setFalloCarga(false)
+    api.usuario(perfilId).then(setDetalle).catch(() => setFalloCarga(true))
+    api.subGrafo(perfilId).then(setSubGrafo).catch(() => setSubGrafo({ nodes: [], links: [] }))
     window.scrollTo(0, 0)
-  }, [perfilId])
+  }, [perfilId, intento])
 
   useEffect(() => {
     const alCambiar = () => setAncho(window.innerWidth)
@@ -56,6 +62,14 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
     return Object.keys(detalle.generos).map((g) => [g, detalle.peliculas_vistas.filter((p) => p.genero === g)])
   }, [detalle])
 
+  if (!detalle && falloCarga) {
+    return (
+      <div className="estado">
+        <h2>No se pudo cargar el perfil</h2>
+        <button className="boton-blanco" onClick={() => setIntento(intento + 1)}>Reintentar</button>
+      </div>
+    )
+  }
   if (!detalle) return <div className="estado"><CargandoEsfera tamano={140} texto="Cargando perfil..." /></div>
 
   const destacada = detalle.recomendadas[0]
