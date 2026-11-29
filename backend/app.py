@@ -11,22 +11,15 @@ from servicio import (
     peliculas_por_id,
 )
 
-# Una sola reconstrucción a la vez dentro de esta instancia
 candado = threading.Lock()
 
 
+# Sesión del navegador
 def sesion(
     cantidad: int | None = Query(None, ge=MIN_USUARIOS, le=MAX_USUARIOS),
     semilla: int | None = None,
     vistas: str = "",
 ):
-    """Sesión del navegador que llega en cada petición (?cantidad=&semilla=&vistas=).
-
-    vistas tiene el formato "id_usuario:movie_id,id_usuario:movie_id,...".
-    Si la petición no trae cantidad y semilla, se usa el estado guardado en el
-    servidor (modo local). Si las trae, el estado se reconstruye igual en
-    cualquier instancia (ver Project_Streaming.asegurar_sesion).
-    """
     if cantidad is None or semilla is None:
         return
     try:
@@ -37,13 +30,10 @@ def sesion(
         project_streaming.asegurar_sesion(cantidad, semilla, lista)
 
 
-# La sesión se aplica antes de todos los endpoints
 app = FastAPI(title="Streaming Grafos API", dependencies=[Depends(sesion)])
 
 app.add_middleware(
     CORSMiddleware,
-    # En Vercel frontend y backend comparten dominio, así que CORS solo hace
-    # falta en desarrollo local (vite en 5173, vercel dev en 3000).
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
@@ -63,6 +53,7 @@ def validar_usuario(id_usuario):
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
 
+# Endpoints
 @app.post("/api/generar")
 def generar(
     cantidad: int = Query(CANTIDAD_USUARIOS, ge=MIN_USUARIOS, le=MAX_USUARIOS),
@@ -109,7 +100,6 @@ def sugerencias(
     campo: str | None = Query(None, pattern="^(titulo|director|actores)$"),
     usuario: int | None = None,
 ):
-    """Lista desplegable de la búsqueda: directores (al menos 3), actores y películas."""
     return project_streaming.sugerencias(q, campo, usuario)
 
 
@@ -126,14 +116,12 @@ def sub_grafo(id_usuario: int):
 
 @app.get("/api/conexiones/{id_usuario}")
 def conexiones(id_usuario: int):
-    """Sub-grafo con todas las conexiones del usuario (género o películas en común)."""
     validar_usuario(id_usuario)
     return project_streaming.conexiones_json(id_usuario)
 
 
 @app.get("/api/resumen")
 def resumen():
-    """Cantidad de vértices y aristas del grafo único, por tipo."""
     return project_streaming.resumen()
 
 
@@ -144,7 +132,6 @@ def matriz():
 
 @app.get("/api/kruskal")
 def kruskal():
-    """Bosque de expansión mínima (Kruskal + UFDS) de la vista de usuarios."""
     return project_streaming.kruskal()
 
 

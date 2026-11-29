@@ -1,4 +1,3 @@
-"""Pruebas de la validación (evaluar.py), solo biblioteca estándar."""
 import os
 import random
 import sys
@@ -30,8 +29,8 @@ class TestSeparacion(unittest.TestCase):
         for u in vistas:
             self.assertFalse(set(entrenamiento[u]) & set(prueba[u]))
             self.assertEqual(sorted(entrenamiento[u] + prueba[u]), sorted(vistas[u]))
-        self.assertEqual(len(prueba[0]), 2)   # int(0.2 * 10)
-        self.assertEqual(len(prueba[1]), 0)   # int(0.2 * 4) = 0: queda fuera de la evaluación
+        self.assertEqual(len(prueba[0]), 2)
+        self.assertEqual(len(prueba[1]), 0)
         self.assertEqual(prueba[2], [])
 
     def test_determinista(self):
@@ -73,8 +72,6 @@ class TestMetricasYRecomendadores(unittest.TestCase):
 class TestEvaluar(unittest.TestCase):
 
     def test_bfs_acierta_cuando_hay_estructura(self):
-        # El usuario 1 vio M1..M5; el 0 vio M1..M4 en entrenamiento y M5 queda en prueba.
-        # El BFS (u0 -> M1 -> u1 -> M5) debe recomendar M5 y acertar.
         vistas = {0: ["M1", "M2", "M3", "M4", "M5"], 1: ["M1", "M2", "M3", "M4", "M5"]}
         resultado = evaluar(PELICULAS, vistas, n=1, proporcion=0.2, semilla=0)
         self.assertEqual(resultado["usuarios_evaluados"], 2)

@@ -9,7 +9,6 @@ export default function MovieCard({ pelicula, vista, borde = false, vertical = f
       onClick={() => onClick(pelicula)}
       style={{
         background: `linear-gradient(160deg, ${color} 0%, #141414 85%)`,
-        // Borde del color del género (fila "Recomendadas para ti")
         ...(borde && { borderColor: color }),
       }}
     >

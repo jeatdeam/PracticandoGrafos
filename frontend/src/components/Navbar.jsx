@@ -19,7 +19,6 @@ const PISTA = {
 
 const TIPO = { director: 'Director', actores: 'Actor', titulo: 'Película' }
 
-// Resalta en negrita la parte que coincide con lo escrito
 function Resaltado({ texto, busqueda }) {
   const i = busqueda ? texto.toLowerCase().indexOf(busqueda.toLowerCase()) : -1
   if (i < 0) return texto
@@ -40,7 +39,6 @@ export default function Navbar({ perfil, usuarios, vista, onVista, onPerfil, onS
   const [buscando, setBuscando] = useState(Boolean(busqueda.texto))
   const entrada = useRef(null)
   const caja = useRef(null)
-  // Lista desplegable: sugerencias del backend, si se ve y cuál está marcada con el teclado
   const [sugerencias, setSugerencias] = useState([])
   const [listaAbierta, setListaAbierta] = useState(false)
   const [marcada, setMarcada] = useState(-1)
@@ -53,8 +51,6 @@ export default function Navbar({ perfil, usuarios, vista, onVista, onPerfil, onS
     return () => window.removeEventListener('scroll', alScroll)
   }, [])
 
-  // El menú se cierra con un clic fuera o con Escape (antes se cerraba al
-  // cruzar el hueco entre el avatar y la lista con el ratón)
   useEffect(() => {
     if (!abierto) return
     const alClic = (e) => !menu.current?.contains(e.target) && setAbierto(false)
@@ -67,7 +63,6 @@ export default function Navbar({ perfil, usuarios, vista, onVista, onPerfil, onS
     }
   }, [abierto])
 
-  // La caja se cierra al hacer clic fuera, salvo que tenga texto
   useEffect(() => {
     if (!buscando) return
     entrada.current?.focus()
@@ -80,7 +75,6 @@ export default function Navbar({ perfil, usuarios, vista, onVista, onPerfil, onS
     return () => document.removeEventListener('pointerdown', alClic)
   }, [buscando, busqueda.texto])
 
-  // Pide sugerencias al escribir (espera 120 ms entre teclas)
   useEffect(() => {
     if (!buscando) return
     let vigente = true
@@ -122,7 +116,6 @@ export default function Navbar({ perfil, usuarios, vista, onVista, onPerfil, onS
     }
   }
 
-  // Al escribir o cambiar el filtro se muestran los resultados en Explorar
   const buscar = (cambio) => {
     onBuscar({ ...busqueda, ...cambio })
     setListaAbierta(true)
@@ -183,7 +176,6 @@ export default function Navbar({ perfil, usuarios, vista, onVista, onPerfil, onS
                     aria-selected={i === marcada}
                     className={i === marcada ? 'marcada' : ''}
                     style={{ animationDelay: `${i * 25}ms` }}
-                    // pointerdown en vez de click: así se elige antes de que el input pierda el foco
                     onPointerDown={(e) => { e.preventDefault(); elegir(s) }}
                     onMouseEnter={() => setMarcada(i)}
                   >

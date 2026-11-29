@@ -1,28 +1,3 @@
-"""Pruebas de BFS y DFS (solo biblioteca estándar).
-
-Grafo base (min_comunes = 1):
-
-    películas: M1 M2 M3 (Drama)   M4 M5 M6 (Terror)
-    usuario 0  Drama   vio M1 M2
-    usuario 1  Terror  vio M2 M4     0-1 por película común (M2)
-    usuario 2  Terror  vio M5        1-2 por género
-    usuario 3  sin vistas (None)     aislado
-
-    Vista de usuarios:  0 — 1 — 2      3
-
-Grafo con ramas (para distinguir BFS de DFS):
-
-    usuario 0 Drama  [M1]      0-1 género, 0-2 por M1
-    usuario 1 Drama  [M4]      1-3 por M4
-    usuario 2 Terror [M1]      2-3 género
-    usuario 3 Terror [M4]
-
-          1
-        /   \\
-      0       3        BFS desde 0: 0, 1, 2, 3
-        \\   /         DFS desde 0: 0, 1, 3, 2
-          2
-"""
 import os
 import sys
 import unittest
@@ -46,7 +21,6 @@ from recorridos import (  # noqa: E402
 
 
 def construir_k1(peliculas, usuarios):
-    """Grafos de prueba pequeños: basta 1 película en común para conectar."""
     return construir_grafo(peliculas, usuarios, min_comunes=1)
 
 PELICULAS = [{"movie_id": f"M{i}", "genero": "Drama" if i <= 3 else "Terror"} for i in range(1, 7)]
@@ -82,12 +56,12 @@ class TestBFS(unittest.TestCase):
         self.assertIsNone(path[U(0)])
         self.assertEqual(nivel[U(0)], 0)
         self.assertEqual(nivel[P("M1")], 1)
-        self.assertEqual(nivel[U(1)], 1)        # arista usuario-usuario
+        self.assertEqual(nivel[U(1)], 1)
         self.assertEqual(nivel[U(2)], 2)
         self.assertEqual(path[U(2)], U(1))
         self.assertEqual(nivel[P("M5")], 3)
-        self.assertNotIn(U(3), path)            # inalcanzable
-        self.assertNotIn(P("M3"), path)         # nadie la vio
+        self.assertNotIn(U(3), path)
+        self.assertNotIn(P("M3"), path)
 
     def test_orden_por_niveles(self):
         path, _ = bfs(grafo_ramas(), U(0), ARISTA_USUARIO)
@@ -95,12 +69,12 @@ class TestBFS(unittest.TestCase):
 
     def test_filtro_por_tipo_de_arista(self):
         _, nivel = bfs(grafo_base(), U(0), ARISTA_VISTA)
-        self.assertEqual(nivel[U(1)], 2)        # solo vía M2
-        self.assertNotIn(U(2), nivel)           # 1-2 es solo por género
+        self.assertEqual(nivel[U(1)], 2)
+        self.assertNotIn(U(2), nivel)
 
     def test_max_nivel(self):
         _, nivel = bfs(grafo_base(), U(0), max_nivel=1)
-        self.assertEqual(max(nivel.values()), 1)  # los del nivel 1 se descubren pero no se expanden
+        self.assertEqual(max(nivel.values()), 1)
         _, nivel = bfs(grafo_base(), U(0), max_nivel=0)
         self.assertEqual(list(nivel), [U(0)])
 
@@ -142,8 +116,8 @@ class TestCandidatosBFS(unittest.TestCase):
 
     def test_el_genero_no_sustituye_al_recorrido(self):
         ids = {c["movie_id"] for c in candidatos_bfs(grafo_base(), 0)}
-        self.assertNotIn("M3", ids)  # mismo género que el usuario 0, pero nadie la vio
-        self.assertNotIn("M5", ids)  # el usuario 2 se une al 1 solo por género
+        self.assertNotIn("M3", ids)
+        self.assertNotIn("M5", ids)
 
     def test_usuario_sin_vistas_no_tiene_candidatas(self):
         self.assertEqual(candidatos_bfs(grafo_base(), 3), [])
@@ -165,10 +139,6 @@ class TestCandidatosBFS(unittest.TestCase):
 
 
 class TestRecomendarBFS(unittest.TestCase):
-    """Usuario 0 (Drama) vio M1 M2 M3. Películas en común con él:
-    u1 = 2 (M1 M2), u2 = 1 (M3), u3 = 1 (M1), u4 = 1 (M3).
-    Candidatas: M4 (u1, u3) = 2 + 1 = 3; M5 (u2, u3) = 2; M6 (u3) = 1 Terror; M7 (u4) = 1 Drama.
-    """
     CATALOGO = PELICULAS + [{"movie_id": "M7", "genero": "Drama"}]
 
     def grafo(self):
@@ -184,7 +154,7 @@ class TestRecomendarBFS(unittest.TestCase):
     def test_puntaje_y_orden(self):
         recs = recomendar_bfs(self.grafo(), 0, n=5)
         self.assertEqual([(r["movie_id"], r["puntaje"]) for r in recs],
-                         [("M4", 3), ("M5", 2), ("M7", 1), ("M6", 1)])  # M7 antes que M6: mismo género que el usuario
+                         [("M4", 3), ("M5", 2), ("M7", 1), ("M6", 1)])
         self.assertTrue(all(r["origen"] == "bfs" for r in recs))
         self.assertEqual(recs[0]["usuarios"], [1, 3])
 
@@ -207,7 +177,7 @@ class TestRecomendarBFS(unittest.TestCase):
         self.assertEqual([r["movie_id"] for r in recomendar_bfs(self.grafo(), 0, n=2)], ["M4", "M5"])
 
     def test_respaldo_por_popularidad(self):
-        recs = recomendar_bfs(self.grafo(), 5, n=5)  # usuario sin vistas: el BFS no da candidatas
+        recs = recomendar_bfs(self.grafo(), 5, n=5)
         self.assertEqual([(r["movie_id"], r["origen"], r["puntaje"]) for r in recs],
                          [("M1", "popularidad", 3), ("M3", "popularidad", 3), ("M2", "popularidad", 2),
                           ("M4", "popularidad", 2), ("M5", "popularidad", 2)])
@@ -215,18 +185,15 @@ class TestRecomendarBFS(unittest.TestCase):
 
     def test_completa_con_popularidad_sin_repetir(self):
         g = self.grafo()
-        recs = recomendar_bfs(g, 2, n=5)  # u2 vio M3 M5
+        recs = recomendar_bfs(g, 2, n=5)
         ids = [r["movie_id"] for r in recs]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(ids) & {"M3", "M5"})
         origenes = [r["origen"] for r in recs]
-        self.assertEqual(origenes, sorted(origenes, key=lambda o: o != "bfs"))  # primero las del BFS
+        self.assertEqual(origenes, sorted(origenes, key=lambda o: o != "bfs"))
 
 
 class TestRecomendarPorGeneros(unittest.TestCase):
-    """Usuario 0: favorito Aventura (4 vistas), luego Terror (3) y Comedia (2).
-    Cada género tiene 4 películas más que no vio; u1 vio todo el catálogo,
-    así que todas son candidatas del BFS."""
     GENEROS = {"Aventura": 8, "Terror": 7, "Comedia": 6, "Drama": 5}
 
     def grafo(self, vistas_0=None):
@@ -271,7 +238,7 @@ class TestDFS(unittest.TestCase):
     def test_profundidad_primero(self):
         path = dfs(grafo_ramas(), U(0), ARISTA_USUARIO)
         self.assertEqual(list(path), [U(0), U(1), U(3), U(2)])
-        self.assertEqual(path[U(2)], U(3))   # llegó a 2 bajando por 3, no desde 0
+        self.assertEqual(path[U(2)], U(3))
 
     def test_padres_forman_un_arbol(self):
         g = grafo_base()
@@ -279,8 +246,8 @@ class TestDFS(unittest.TestCase):
         orden = list(path)
         posicion = {n: i for i, n in enumerate(orden)}
         for nodo in orden[1:]:
-            self.assertIsNotNone(g.arista(nodo, path[nodo]))       # padre adyacente
-            self.assertLess(posicion[path[nodo]], posicion[nodo])  # visitado antes
+            self.assertIsNotNone(g.arista(nodo, path[nodo]))
+            self.assertLess(posicion[path[nodo]], posicion[nodo])
 
     def test_alcanza_lo_mismo_que_bfs(self):
         for g in (grafo_base(), grafo_ramas()):

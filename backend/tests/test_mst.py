@@ -1,4 +1,3 @@
-"""Pruebas de Kruskal + UFDS (mst.py), solo biblioteca estándar."""
 import os
 import sys
 import unittest
@@ -17,7 +16,6 @@ def usuario(genero, vistas):
 
 
 def grafo_notebook():
-    """Grafo de 6 nodos del notebook MST_Algoritmo_Kruskal, una vez por arista."""
     g = Graph(6)
     for u, v, w in [(0, 1, 4), (0, 2, 4), (1, 2, 2), (2, 3, 3), (2, 5, 2), (2, 4, 4), (3, 4, 3), (4, 5, 3)]:
         g.addEdge(u, v, w)
@@ -25,7 +23,6 @@ def grafo_notebook():
 
 
 def sin_ciclos(V, aristas):
-    """Comprueba con el mismo find/applyUnion que ninguna arista cierra un ciclo."""
     g = Graph(V)
     parent, rank = list(range(V)), [0] * V
     for u, v, _ in aristas:
@@ -40,16 +37,16 @@ class TestUFDS(unittest.TestCase):
 
     def test_find_recursivo(self):
         g = Graph(4)
-        parent = [0, 0, 1, 3]  # 2 -> 1 -> 0
+        parent = [0, 0, 1, 3]
         self.assertEqual(g.find(parent, 2), 0)
         self.assertEqual(g.find(parent, 3), 3)
 
     def test_union_por_rango(self):
         g = Graph(4)
         parent, rank = [0, 1, 2, 3], [0, 0, 0, 0]
-        g.applyUnion(parent, rank, 0, 1)        # mismo rango: 1 cuelga de 0 y sube el rango de 0
+        g.applyUnion(parent, rank, 0, 1)
         self.assertEqual((parent, rank), ([0, 0, 2, 3], [1, 0, 0, 0]))
-        g.applyUnion(parent, rank, 2, 0)        # rango 0 < 1: la raíz 2 cuelga de 0
+        g.applyUnion(parent, rank, 2, 0)
         self.assertEqual((parent, rank), ([0, 0, 0, 3], [1, 0, 0, 0]))
 
 
@@ -58,17 +55,17 @@ class TestKruskal(unittest.TestCase):
     def test_grafo_del_notebook(self):
         result, total = grafo_notebook().kruskalMST()
         self.assertEqual(total, 14)
-        self.assertEqual(len(result), 5)        # V - 1 aristas
+        self.assertEqual(len(result), 5)
         self.assertTrue(sin_ciclos(6, result))
 
     def test_grafo_disconexo_da_un_bosque(self):
-        g = Graph(5)                            # componentes {0,1}, {2,3} y el vértice 4 aislado
+        g = Graph(5)
         g.addEdge(0, 1, 1)
         g.addEdge(2, 3, 2)
-        result, total = g.kruskalMST()          # sin IndexError
+        result, total = g.kruskalMST()
         self.assertEqual(result, [[0, 1, 1], [2, 3, 2]])
         self.assertEqual(total, 3)
-        self.assertEqual(5 - len(result), 3)    # 3 árboles
+        self.assertEqual(5 - len(result), 3)
 
     def test_sin_aristas(self):
         self.assertEqual(Graph(3).kruskalMST(), ([], 0))
@@ -77,7 +74,6 @@ class TestKruskal(unittest.TestCase):
 class TestBosqueUsuarios(unittest.TestCase):
 
     def grafo(self):
-        # 0-1 por género y M1 M2; 1-2 por M2; 0-2 por género Drama; 3 aislado (sin vistas)
         return construir_grafo(PELICULAS, {
             0: usuario("Drama", ["M1", "M2", "M3"]),
             1: usuario("Drama", ["M1", "M2", "M4"]),
@@ -94,12 +90,12 @@ class TestBosqueUsuarios(unittest.TestCase):
 
     def test_bosque_de_maxima_similitud(self):
         b = bosque_expansion_minima(self.grafo())
-        self.assertEqual(b["aristas_grafo"], 3)  # cada arista no dirigida una sola vez
+        self.assertEqual(b["aristas_grafo"], 3)
         pares = [(a["source"], a["target"]) for a in b["aristas"]]
-        self.assertEqual(pares[0], (0, 1))       # la de menor distancia (más parecidos) primero
+        self.assertEqual(pares[0], (0, 1))
         self.assertEqual(len(pares), 2)
         self.assertAlmostEqual(b["costo_total"], 0.5 + 0.75)
-        self.assertEqual(b["arboles"], 2)        # {0,1,2} y el aislado 3
+        self.assertEqual(b["arboles"], 2)
 
     def test_arboles_igual_componentes_dfs(self):
         grafos = [self.grafo(),

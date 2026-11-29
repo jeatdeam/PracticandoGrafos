@@ -1,9 +1,3 @@
-"""Integración del grafo único con Project_Streaming y la API.
-
-Requiere las dependencias de requirements.txt (pandas, faker, fastapi) y, para
-la API, httpx. Si faltan, las pruebas se omiten (skip) en lugar de fallar.
-Usa una base SQLite temporal: no toca backend/streaming.db.
-"""
 import importlib.util
 import os
 import sys
@@ -66,9 +60,6 @@ class TestServicio(unittest.TestCase):
         self.assertEqual(len(matriz["matriz"]), 12)
 
     def test_vista_separada_por_genero(self):
-        """Grafo, sub-grafo y recorridos se dibujan por género: nunca hay aristas
-        entre usuarios de géneros distintos y BFS/DFS se quedan en la figura del
-        usuario inicial."""
         genero = {u: us.get_generoFav() for u, us in self.proyecto.usuarios_registrados.items()}
         datos = self.proyecto.grafo_json()
         for l in datos["links"]:
@@ -79,7 +70,7 @@ class TestServicio(unittest.TestCase):
             sub = self.proyecto.sub_grafo_json(u)
             usuarios_sub = [int(n["id"]) for n in sub["nodes"] if n["tipo"] == "usuario"]
             generos_sub = [n for n in sub["nodes"] if n["tipo"] == "genero"]
-            self.assertEqual(len(generos_sub), 1)  # una sola esfera de género al centro
+            self.assertEqual(len(generos_sub), 1)
             if genero[u] is None:
                 self.assertEqual(usuarios_sub, [u])
             else:
@@ -105,7 +96,7 @@ class TestServicio(unittest.TestCase):
         self.assertEqual(sin_vistas["total"], total - len(vistas))
         self.assertFalse({p["id"] for p in sin_vistas["peliculas"]} & vistas)
         nueva = sin_vistas["peliculas"][0]["id"]
-        self.proyecto.ver_pelicula(0, nueva)  # al verla sale de Explorar
+        self.proyecto.ver_pelicula(0, nueva)
         despues = self.proyecto.catalogo(limite=2000, sin_vistas_de=0)
         self.assertEqual(despues["total"], sin_vistas["total"] - 1)
         self.assertNotIn(nueva, {p["id"] for p in despues["peliculas"]})
@@ -159,7 +150,7 @@ class TestServicio(unittest.TestCase):
                 if r["origen"] == "bfs":
                     self.assertGreaterEqual(r["usuarios_que_la_vieron"], 1)
                     self.assertTrue(r["explicacion"]["usuario"] and r["explicacion"]["pelicula"])
-            if vistas:  # con vistas, el BFS da candidatas en esta población
+            if vistas:
                 self.assertEqual(recomendadas[0]["origen"], "bfs")
 
     def test_filas_por_director_actor_y_popularidad(self):
@@ -189,7 +180,7 @@ class TestServicio(unittest.TestCase):
                     else:
                         self.assertIn(fila["nombre"], p["actores"])
 
-            if vistas:  # el favorito es el que más se repite en lo que vio
+            if vistas:
                 directores = [p["director"] for p in vistas]
                 self.assertEqual(directores.count(detalle["por_director"]["nombre"]), max(directores.count(d) for d in directores))
 
@@ -233,7 +224,7 @@ class TestApi(unittest.TestCase):
                 self.assertEqual(respuesta.status_code, 200)
                 datos = respuesta.json()
                 self.assertEqual(datos["tipo"], tipo)
-                self.assertEqual(datos["miembros"], [0, 1, 2, 3, 4])  # todo=true recorre a los 5 usuarios
+                self.assertEqual(datos["miembros"], [0, 1, 2, 3, 4])
                 self.assertEqual(len(datos["pasos"]), 5)
         finally:
             servicio.RUTA_BD = original

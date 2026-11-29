@@ -5,7 +5,6 @@ import Grafo3D from './Grafo3D'
 import RecorridoPanel from './RecorridoPanel'
 import CargandoEsfera from './CargandoEsfera'
 
-// Mismo nombre que usa el backend para quien aún no vio películas
 const SIN_GENERO = 'sin peliculas vistas'
 const VACIO = { nodes: [], links: [] }
 
@@ -13,20 +12,13 @@ export default function GraphView({ perfilId, usuarios }) {
   const [modo, setModo] = useState('completo')
   const [subId, setSubId] = useState(perfilId)
   const [inicioId, setInicioId] = useState(perfilId)
-  // Grafo que devolvió el backend y para qué se pidió ('completo' o 'sub:<id>').
-  // Así nunca se dibuja el grafo de otro modo si una respuesta llega tarde.
   const [respuesta, setRespuesta] = useState({ fuente: null, datos: VACIO })
-  // Recorrido BFS/DFS: pasos que devuelve el backend y cuántos se muestran
   const [pasos, setPasos] = useState(null)
   const [paso, setPaso] = useState(0)
-  // Cada clic en "Restablecer vista" suma 1 y el grafo vuelve a su encuadre
   const [reinicio, setReinicio] = useState(0)
-  // Pausa del movimiento y pantalla completa (para explicar el grafo)
   const [pausado, setPausado] = useState(false)
   const [completa, setCompleta] = useState(false)
   const cuerpo = useRef(null)
-  // "Pantalla completa": el grafo ocupa toda la página (CSS) y, si el navegador
-  // lo permite, también toda la pantalla. Esc o "Reducir" lo devuelven
   useEffect(() => {
     if (!completa) return
     const alSalir = () => !document.fullscreenElement && setCompleta(false)
@@ -47,27 +39,18 @@ export default function GraphView({ perfilId, usuarios }) {
       document.documentElement.requestFullscreen?.().catch(() => {})
     }
   }
-  // Género elegido en la lista de géneros ('' = todos): en el grafo completo
-  // agranda su figura (la lista solo se muestra en ese modo)
   const [generoFiltro, setGeneroFiltro] = useState('')
-  // El grafo 3D ya terminó de dibujarse y se ve: recién ahí arranca el recorrido
   const [grafoListo, setGrafoListo] = useState(false)
 
-  // Red simplificada: bosque de expansión mínima (Kruskal) que devuelve el backend
   const [bosque, setBosque] = useState(null)
 
   const esRecorrido = modo === 'bfs' || modo === 'dfs'
   const esSub = modo === 'sub'
   const esKruskal = modo === 'kruskal'
 
-  // BFS, DFS y Kruskal trabajan sobre el grafo completo de usuarios
   const fuente = esSub ? `sub:${subId}` : 'completo'
-  // Mientras no llega el grafo de este modo se usa uno vacío (se ve la esfera
-  // de carga), nunca el del modo anterior
   const datos = respuesta.fuente === fuente ? respuesta.datos : VACIO
 
-  // En cada efecto, "vigente" pasa a false si el modo cambia antes de que
-  // llegue la respuesta: así una respuesta vieja no pisa a la nueva
   useEffect(() => {
     let vigente = true
     const pedir = esSub ? api.subGrafo(subId) : api.grafo()
@@ -99,26 +82,17 @@ export default function GraphView({ perfilId, usuarios }) {
     return () => { vigente = false }
   }, [esKruskal])
 
-  // Usuarios que recorre el BFS/DFS: el sub-grafo del usuario inicial (los de
-  // su mismo género favorito). Mientras carga, null: se muestran todos.
   const miembros = useMemo(
     () => (esRecorrido && pasos ? new Set(pasos.miembros.map(String)) : null),
     [esRecorrido, pasos],
   )
 
-  // En BFS/DFS se muestra solo la figura que se recorre: los usuarios del
-  // género del inicial, las aristas entre ellos y su esfera de género.
-  // Se copian los nodos para no tocar los del grafo completo.
   const datosVista = useMemo(() => {
     if (esKruskal && bosque) {
-      // Kruskal usa el grafo único (género o películas en común), así que sus
-      // aristas pueden unir géneros distintos: se toman del bosque, no del
-      // grafo por género que se dibuja en los otros modos
       const id = (x) => (typeof x === 'object' ? x.id : x)
       const nodes = datos.nodes.map((n) => ({ id: n.id, label: n.label, tipo: n.tipo, genero: n.genero }))
       const links = [
         ...datos.links.filter((l) => l.tipo !== 'usuario').map((l) => ({ source: id(l.source), target: id(l.target), tipo: l.tipo })),
-        // Cada arista del bosque lleva su peso (distancia de Jaccard) para mostrarlo en la línea
         ...bosque.aristas.map((a) => ({ source: String(a.source), target: String(a.target), tipo: 'usuario', peso: a.peso })),
       ]
       return { nodes, links }
@@ -137,8 +111,6 @@ export default function GraphView({ perfilId, usuarios }) {
     return { nodes, links }
   }, [datos, miembros, esKruskal, bosque])
 
-  // Estado del grafo en el paso actual: usuarios recorridos, orden de visita,
-  // nodo actual y aristas del árbol (padre -> hijo) ya recorridas
   const estado = useMemo(() => {
     if (!esRecorrido) return null
     const visitados = new Map()
@@ -191,8 +163,6 @@ export default function GraphView({ perfilId, usuarios }) {
             <button className={modo === 'dfs' ? 'activo' : ''} onClick={() => setModo('dfs')}>DFS</button>
             <button className={modo === 'kruskal' ? 'activo' : ''} onClick={() => setModo('kruskal')}>Red simplificada</button>
           </div>
-          {/* Lista de usuarios: solo en sub-grafo (cuyo sub-grafo se muestra) y en
-              BFS/DFS (usuario inicial del recorrido) */}
           {(esSub || esRecorrido) && (
             <select
               className="selector"
@@ -207,7 +177,6 @@ export default function GraphView({ perfilId, usuarios }) {
               ))}
             </select>
           )}
-          {/* Lista de géneros: solo en el grafo completo, para agrandar una figura */}
           {modo === 'completo' && (
             <select
               className="selector"
@@ -236,11 +205,8 @@ export default function GraphView({ perfilId, usuarios }) {
             reinicio={reinicio}
             pausado={pausado}
             enfocarGenero={modo === 'completo' ? generoFiltro : ''}
-            // El grafo completo se muestra un 50% más grande (la red simplificada,
-            // más extendida, en tamaño normal para que entre entera)
             escala={modo === 'completo' ? 1.5 : 1}
           />
-          {/* Mientras el grafo se acomoda (invisible) se muestra la esfera de carga */}
           {!grafoListo && (
             <div className="grafo-cargando">
               <CargandoEsfera tamano={130} texto="Dibujando el grafo..." />
