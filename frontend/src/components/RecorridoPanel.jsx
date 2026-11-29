@@ -13,12 +13,10 @@ const EXPLICACION = {
   dfs: 'DFS (búsqueda en profundidad) es recursivo: visita un usuario y se llama a sí mismo con su primer vecino sin visitar; cuando ya no quedan vecinos, esa llamada termina (retrocede) y se prueba otro camino. La pila muestra las llamadas abiertas.',
 }
 
-/** Controles y estado paso a paso de un recorrido BFS/DFS. */
 export default function RecorridoPanel({ tipo, datos, paso, setPaso, nombreDe, grafoListo = true }) {
   const [reproduciendo, setReproduciendo] = useState(false)
   const [velocidad, setVelocidad] = useState(1)
   const total = datos?.pasos.length ?? 0
-  // Sonido activado o no (se recuerda en este navegador)
   const [sonido, setSonido] = useState(() => {
     try { return localStorage.getItem('sonidoRecorrido') !== 'no' } catch { return true }
   })
@@ -26,11 +24,9 @@ export default function RecorridoPanel({ tipo, datos, paso, setPaso, nombreDe, g
 
   const cambiarSonido = () => {
     setSonido(!sonido)
-    try { localStorage.setItem('sonidoRecorrido', sonido ? 'no' : 'si') } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem('sonidoRecorrido', sonido ? 'no' : 'si') } catch { }
   }
 
-  // Suena al avanzar de a un nodo (reproduciendo o con "paso siguiente");
-  // saltos grandes (reiniciar, ir al final) o retroceder no suenan
   useEffect(() => {
     const antes = pasoAnterior.current
     pasoAnterior.current = paso
@@ -40,8 +36,6 @@ export default function RecorridoPanel({ tipo, datos, paso, setPaso, nombreDe, g
     if (paso === total) setTimeout(sonarFin, 350)
   }, [paso])
 
-  // Al cargar un recorrido nuevo arranca solo, pero solo cuando el grafo ya
-  // está dibujado; mientras se dibuja queda en pausa en el paso 0
   useEffect(() => setReproduciendo(total > 0 && grafoListo), [datos, grafoListo])
 
   useEffect(() => {

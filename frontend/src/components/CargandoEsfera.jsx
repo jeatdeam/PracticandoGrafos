@@ -1,14 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 
-/**
- * Indicador de carga en three.js con el mismo estilo de los nodos del grafo:
- * una esfera de bolitas (espiral de Fibonacci) que gira y late, y tres
- * esferas pequeñas que orbitan a su alrededor dejando una estela.
- * tamano: lado del lienzo en píxeles. texto: leyenda opcional debajo.
- */
 
-// Bolita difusa (centro brillante, borde transparente), igual que en Grafo3D
 function texturaBolita() {
   const lienzo = document.createElement('canvas')
   lienzo.width = lienzo.height = 64
@@ -40,7 +33,6 @@ function esfera(cantidad, radio, color, tamano, textura) {
   return new THREE.Points(geo, mat)
 }
 
-// Colores de las órbitas: rojo de la marca, cian del árbol y amarillo del nodo actual
 const ORBITAS = [
   { color: '#e50914', radio: 3.4, vel: 1.6, incl: 0.5 },
   { color: '#00f0ff', radio: 3.9, vel: -1.2, incl: -0.9 },
@@ -63,7 +55,6 @@ export default function CargandoEsfera({ tamano = 120, texto = '' }) {
     const nucleo = esfera(700, 2, '#ff3d47', 0.32, textura)
     escena.add(nucleo)
 
-    // Cada órbita: una esfera pequeña y su estela de esferas cada vez más chicas
     const orbitas = ORBITAS.map((o) => {
       const plano = new THREE.Group()
       plano.rotation.x = o.incl

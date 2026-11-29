@@ -1,19 +1,3 @@
-"""Grafo único de GrafoFlix: usuarios y películas en una lista de adyacencia.
-
-Nodos:
-    U:<id_usuario>   un perfil
-    P:<movie_id>     una película del catálogo (CSV)
-
-Aristas (no dirigidas):
-    vista    usuario - película   el usuario vio la película
-    usuario  usuario - usuario    mismo género favorito válido O películas en común
-
-Los géneros son atributos de los nodos, no nodos. Como hay aristas
-usuario-usuario, el grafo no es estrictamente bipartito.
-
-Este módulo no depende de pandas ni de FastAPI para poder probarse solo.
-"""
-
 PREFIJO_USUARIO = "U:"
 PREFIJO_PELICULA = "P:"
 
@@ -26,10 +10,6 @@ ARISTA_USUARIO = "usuario"
 MOTIVO_GENERO = "genero"
 MOTIVO_PELICULAS = "peliculas"
 
-# Mínimo de películas vistas en común para conectar a dos usuarios por ese
-# criterio. Elegido por el equipo tras medir con medir_grafo.py (ver
-# docs/medicion_k.md): dos usuarios al azar comparten en promedio ~1,7
-# películas, así que con 3 solo se conectan coincidencias mayores al promedio.
 MIN_PELICULAS_COMUNES = 3
 
 
@@ -42,23 +22,22 @@ def nodo_pelicula(movie_id):
 
 
 def separar_actores(actores):
-    """"Pedro Pascal, Ana de Armas" -> ["Pedro Pascal", "Ana de Armas"]."""
     if not isinstance(actores, str):
         return []
     return [a.strip() for a in actores.split(",") if a.strip()]
 
 
 def clave_arista(a, b):
-    """La misma clave para (a, b) y (b, a): el grafo es no dirigido."""
     return (a, b) if a <= b else (b, a)
 
 
+# Clase Grafo
 class Grafo:
 
     def __init__(self):
-        self.adyacencia = {}  # nodo -> lista de nodos vecinos
-        self.nodos = {}       # nodo -> atributos (tipo, género, ...)
-        self.aristas = {}     # clave_arista -> atributos (tipo, motivos, comunes)
+        self.adyacencia = {}
+        self.nodos = {}
+        self.aristas = {}
 
     def agregar_nodo(self, nodo, **atributos):
         if nodo not in self.adyacencia:
@@ -72,7 +51,7 @@ class Grafo:
             raise KeyError(f"Ambos nodos deben existir antes de unirlos: {a}, {b}")
         clave = clave_arista(a, b)
         if clave in self.aristas:
-            return  # ya existe: no se duplica en la lista de adyacencia
+            return
         self.aristas[clave] = atributos
         self.adyacencia[a].append(b)
         self.adyacencia[b].append(a)
@@ -86,7 +65,6 @@ class Grafo:
         return [v for v in self.adyacencia[nodo] if self.aristas[clave_arista(nodo, v)]["tipo"] == tipo_arista]
 
     def usuarios_conectados(self, id_usuario):
-        """Ids de los usuarios unidos a este por una arista usuario-usuario."""
         return [
             self.nodos[v]["id"]
             for v in self.vecinos(nodo_usuario(id_usuario), ARISTA_USUARIO)
@@ -105,11 +83,8 @@ class Grafo:
         }
 
 
+# Motivos de conexión
 def motivos_conexion(genero_1, genero_2, comunes, min_comunes=MIN_PELICULAS_COMUNES):
-    """Motivos por los que dos usuarios quedan conectados (lista vacía = sin arista).
-
-    Un género favorito None (usuario sin vistas) nunca coincide con otro.
-    """
     motivos = []
     if genero_1 is not None and genero_1 == genero_2:
         motivos.append(MOTIVO_GENERO)
@@ -118,17 +93,8 @@ def motivos_conexion(genero_1, genero_2, comunes, min_comunes=MIN_PELICULAS_COMU
     return motivos
 
 
+# Construcción del grafo
 def construir_grafo(peliculas, usuarios, min_comunes=MIN_PELICULAS_COMUNES):
-    """Construye el grafo completo.
-
-    peliculas: iterable de dicts con al menos "movie_id" y "genero"
-               ("director" y "actores" son opcionales: se guardan como
-               atributos del nodo para recomendar por director y actor).
-    usuarios:  dict id_usuario -> {"nombre", "genero_favorito", "vistas": iterable de movie_id}
-
-    Coste: O(P + suma de vistas) para nodos y aristas "vista", y
-    O(U^2 * m) para comparar todos los pares de usuarios (m = vistas promedio).
-    """
     if min_comunes < 1:
         raise ValueError("min_comunes debe ser al menos 1")
 
@@ -154,7 +120,6 @@ def construir_grafo(peliculas, usuarios, min_comunes=MIN_PELICULAS_COMUNES):
             nombre=datos.get("nombre"),
             genero=datos.get("genero_favorito"),
         )
-        # Solo películas que existen como nodo del grafo
         vistas[id_usuario] = {m for m in datos["vistas"] if nodo_pelicula(m) in grafo.nodos}
 
     for id_usuario, conjunto in vistas.items():

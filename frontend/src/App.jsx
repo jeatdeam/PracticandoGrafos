@@ -20,11 +20,9 @@ export default function App() {
   const [error, setError] = useState(null)
   const [version, setVersion] = useState(0)
   const [aviso, setAviso] = useState(null)
-  // Búsqueda de la barra de arriba (campo: '' = todo, 'titulo', 'director' o 'actores')
   const [busqueda, setBusqueda] = useState({ texto: '', campo: '' })
   const temporizador = useRef(null)
 
-  // Sin sesión en el navegador todavía no hay usuarios: se muestra el menú de generar
   const cargarUsuarios = () => {
     if (!leerSesion()) {
       setUsuarios([])
@@ -44,8 +42,6 @@ export default function App() {
     cargarUsuarios()
   }, [version])
 
-  // Generar = nueva sesión con una semilla al azar; el backend crea los usuarios
-  // a partir de ella en cada petición (ver sesion.js)
   const regenerar = async (cantidad) => {
     nuevaSesion(cantidad)
     setPerfilId(null)
@@ -53,7 +49,6 @@ export default function App() {
     setVersion((v) => v + 1)
   }
 
-  // Volver al menú de generar borra la sesión y sus usuarios
   const volverAlMenu = () => {
     borrarSesion()
     setUsuarios([])
@@ -68,7 +63,6 @@ export default function App() {
     temporizador.current = setTimeout(() => setAviso(null), 4500)
   }
 
-  // Se llama cuando el usuario ve una película: refresca perfiles y avisa si cambió su género
   const alVer = (resultado, pelicula) => {
     if (!resultado.nueva) return
     cargarUsuarios()
@@ -110,7 +104,6 @@ export default function App() {
         onVista={setVista}
         onPerfil={setPerfilId}
         onSalir={() => setPerfilId(null)}
-        // El logo lleva al inicio: la pantalla donde se elige cuántos usuarios usar
         busqueda={busqueda}
         onBuscar={setBusqueda}
         onLogo={volverAlMenu}

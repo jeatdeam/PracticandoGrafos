@@ -1,7 +1,3 @@
-"""Pruebas del grafo único (solo biblioteca estándar).
-
-Ejecutar desde backend/:  python -m unittest discover -s tests -v
-"""
 import csv
 import os
 import sys
@@ -23,10 +19,8 @@ from grafo import (  # noqa: E402
 )
 from usuario import Usuario  # noqa: E402
 
-# Catálogo mínimo: 4 películas, 2 géneros
 
 def construir_k1(peliculas, usuarios):
-    """Grafos de prueba pequeños: basta 1 película en común para conectar."""
     return construir_grafo(peliculas, usuarios, min_comunes=1)
 
 PELICULAS = [
@@ -52,7 +46,6 @@ class TestNodos(unittest.TestCase):
         self.assertEqual(set(g.adyacencia), set(g.nodos))
 
     def test_identificadores_sin_colision(self):
-        # Una película cuyo id coincide con el de un usuario sigue siendo otro nodo
         g = construir_k1([{"movie_id": "7", "genero": "Drama"}], {7: usuario("Drama", ["7"])})
         self.assertNotEqual(nodo_usuario(7), nodo_pelicula("7"))
         self.assertEqual(g.conteo()["vertices"]["total"], 2)
@@ -68,7 +61,7 @@ class TestAristasVista(unittest.TestCase):
     def test_una_arista_por_pelicula_vista(self):
         g = construir_k1(PELICULAS, {0: usuario("Drama", ["M1", "M2"])})
         self.assertEqual(sorted(g.vecinos(nodo_usuario(0), ARISTA_VISTA)), [nodo_pelicula("M1"), nodo_pelicula("M2")])
-        self.assertIn(nodo_usuario(0), g.vecinos(nodo_pelicula("M1")))  # no dirigido
+        self.assertIn(nodo_usuario(0), g.vecinos(nodo_pelicula("M1")))
 
     def test_ignora_peliculas_fuera_del_catalogo(self):
         g = construir_k1(PELICULAS, {0: usuario("Drama", ["M1", "NO_EXISTE"])})
@@ -102,7 +95,6 @@ class TestConexionesUsuarios(unittest.TestCase):
         self.assertEqual(g.usuarios_conectados(0), [])
 
     def test_usuarios_sin_genero_no_se_conectan(self):
-        # Antes: None == None los unía a todos. Ahora no.
         g = construir_k1(PELICULAS, {0: usuario(None, []), 1: usuario(None, []), 2: usuario(None, [])})
         self.assertEqual(g.conteo()["aristas"][ARISTA_USUARIO], 0)
         self.assertEqual(motivos_conexion(None, None, []), [])
@@ -119,7 +111,6 @@ class TestConexionesUsuarios(unittest.TestCase):
             construir_grafo(PELICULAS, usuarios, min_comunes=0)
 
     def test_umbral_por_defecto_es_3(self):
-        # Elegido tras medir (docs/medicion_k.md): con 2 en común no se conectan, con 3 sí
         self.assertEqual(MIN_PELICULAS_COMUNES, 3)
         dos = {0: usuario("Drama", ["M1", "M2"]), 1: usuario("Terror", ["M1", "M2", "M4"])}
         tres = {0: usuario("Drama", ["M1", "M2", "M3"]), 1: usuario("Terror", ["M1", "M2", "M3"])}
@@ -143,7 +134,6 @@ class TestConteo(unittest.TestCase):
         usuarios = {0: usuario("Drama", ["M1", "M2"]), 1: usuario("Drama", ["M2"]), 2: usuario(None, [])}
         conteo = construir_k1(PELICULAS, usuarios).conteo()
         self.assertEqual(conteo["vertices"], {"usuario": 3, "pelicula": 4, "total": 7})
-        # 3 vistas + 1 arista usuario-usuario (0-1, por género y M2)
         self.assertEqual(conteo["aristas"], {"vista": 3, "usuario": 1, "total": 4})
 
     def test_sin_aristas_duplicadas(self):
@@ -170,7 +160,7 @@ class TestUsuario(unittest.TestCase):
 
     def test_sin_vistas_el_genero_favorito_es_none(self):
         u = Usuario("Ana", "Pérez", "a@example.com", 0)
-        u.genero_preferido = "Drama"  # valor anterior
+        u.genero_preferido = "Drama"
         u.obtener_generos_vistos()
         self.assertIsNone(u.get_generoFav())
 

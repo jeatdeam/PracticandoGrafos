@@ -19,11 +19,8 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
   const mediano = ancho >= 1024 && ancho < 1260
   const hero = useRef(null)
   const heroIzq = useRef(null)
-  // Fracción vertical libre arriba (navbar) y abajo (texto del perfil)
   const [vertical, setVertical] = useState({ arriba: 0, abajo: 0 })
 
-  // Si el perfil no se pudo cargar se muestra un aviso con "Reintentar"
-  // (antes se quedaba en "Cargando perfil..." para siempre)
   const [falloCarga, setFalloCarga] = useState(false)
   const [intento, setIntento] = useState(0)
 
@@ -40,8 +37,6 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
     return () => window.removeEventListener('resize', alCambiar)
   }, [])
 
-  // Entre 768 y 1023 px el grafo va centrado en el hueco que queda
-  // entre la barra de navegación y el texto del perfil
   useEffect(() => {
     if (!hero.current || !heroIzq.current) return
     const medir = () => {
@@ -78,7 +73,6 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
   const ver = async (pelicula) => {
     const resultado = await api.ver(perfilId, pelicula.id)
     setDetalle(resultado.usuario)
-    // Una película nueva puede cambiar sus conexiones (género o películas en común)
     if (resultado.nueva) {
       api.subGrafo(perfilId).then(setSubGrafo)
     }
@@ -93,18 +87,11 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
             datos={subGrafo}
             destacadoId={perfilId}
             onNodeClick={(id) => id !== perfilId && onPerfil(id)}
-            // Zona donde se encuadra el grafo:
-            // >= 1024 px: pegado al borde derecho, a la derecha del texto
-            // 768–1023 px: centrado a lo ancho, en el hueco sobre el texto
-            // <   768 px: centrado en todo el hero, de fondo detrás del texto
             areaIzq={compacto ? 0 : 0.45}
             areaDer={compacto ? 0 : 0.03}
             areaArriba={compacto && !movil ? vertical.arriba : 0}
-            // 1024–1259 px: un poco más arriba (abajo sobraba espacio
-            // antes de los detalles del perfil)
             areaAbajo={compacto && !movil ? vertical.abajo : mediano ? 0.18 : 0}
             alinear={compacto ? 'centro' : 'derecha'}
-            // 768–1023 px: 25% más grande; 1024–1259 px: 20% más grande
             escala={compacto && !movil ? 1.25 : mediano ? 1.2 : 1}
           />
         </div>
@@ -115,7 +102,6 @@ export default function Browse({ perfilId, onPerfil, onVerGrafo, onExplorar, onH
             <h1>{destacada ? destacada.titulo : 'Aún no has visto ninguna película'}</h1>
             {destacada ? (
               <p className="hero-texto">
-                {/* Explicación del BFS: tú -> película en común -> otro usuario -> esta película */}
                 {destacada.origen === 'bfs' ? (
                   <>Porque <strong>{destacada.explicacion.usuario}</strong> también vio <strong>{destacada.explicacion.pelicula}</strong>, como tú, y vio esta película
                     {destacada.usuarios_que_la_vieron > 1 ? ` (igual que otros ${destacada.usuarios_que_la_vieron - 1} usuarios cercanos)` : ''}.</>

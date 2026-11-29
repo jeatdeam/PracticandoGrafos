@@ -1,6 +1,7 @@
 from collections import Counter
 
 
+# Clase Usuario
 class Usuario:
 
     def __init__(self, nombre, apellido, correo, id_usuario):
@@ -36,8 +37,6 @@ class Usuario:
         return self.nombre
 
     def ver_pelicula(self, pelicula_dict):
-        # if pelicula_name not in self.peliculas_vistas:
-        #     self.peliculas_vistas.append(pelicula_name)
 
         titulos_vistos = [p["titulo"] for p in self.peliculas_vistas]
         
@@ -53,31 +52,23 @@ class Usuario:
         for pelicula in self.peliculas_vistas:
             print(pelicula["titulo"])
 
-    #lo que devuelve pandas es un dataFrame
-    #tambien te da un objeto series de pandas
 
     def obtener_generos_vistos(self):
-        # for pelicula in self.peliculas_vistas:
-        #         self.generos_vistos.append(pelicula["genero"])
         generos_obtenidos = [pelicula["genero"] for pelicula in self.peliculas_vistas]        
         self.generos_vistos = generos_obtenidos
 
         if not generos_obtenidos:
-            # Sin vistas no hay género favorito: None nunca genera conexiones
             self.genero_preferido = None
             print(f'no vio ninguna película todavía')
             return
 
         contador = Counter(generos_obtenidos)
-        # print(contador)
 
         self.genero_preferido = contador.most_common(1)[0][0]
 
         return self.genero_preferido
 
-        # print(f'El genero mas visto por {self.nombre} es {self.genero_preferido}')
         
-
     def get_generoFav(self):
         return self.genero_preferido
 

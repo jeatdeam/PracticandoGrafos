@@ -7,13 +7,11 @@ import CargandoEsfera from './CargandoEsfera'
 
 const VACIO = { nodes: [], links: [] }
 
-// Texto del motivo de una conexión (ver grafo.motivos_conexion)
 const motivoTexto = (c) =>
   c.motivos
     .map((m) => (m === 'genero' ? `mismo género (${c.genero_favorito})` : `${c.peliculas_comunes} películas en común`))
     .join(' y ')
 
-// Sub-grafo con todas las conexiones del usuario y la lista de por qué está conectado con cada uno
 export default function Conexiones({ perfilId, onPerfil, onVolver }) {
   const [detalle, setDetalle] = useState(null)
   const [datos, setDatos] = useState(VACIO)

@@ -1,12 +1,3 @@
-"""Mide cómo cambia la vista de usuarios según el umbral k de películas en común.
-
-Uso (desde backend/):  python medir_grafo.py
-
-Para cada población (cantidad de usuarios, semilla) genera los usuarios con el
-mismo generador de la app y construye el grafo con k = 1..5 (el criterio por
-género favorito no depende de k). Usa una base SQLite temporal: no toca
-streaming.db. Con la misma semilla el resultado es siempre el mismo.
-"""
 import contextlib
 import io
 import os
@@ -32,6 +23,7 @@ def datos_usuarios(proyecto):
     }
 
 
+# Medición del umbral
 def medir(usuarios, k):
     grafo = construir_grafo(servicio.peliculas_por_id.values(), usuarios, min_comunes=k)
     n = len(usuarios)
@@ -53,7 +45,7 @@ def medir(usuarios, k):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")  # tildes correctas también en la consola de Windows
+    sys.stdout.reconfigure(encoding="utf-8")
     temporal = tempfile.TemporaryDirectory()
     servicio.RUTA_BD = os.path.join(temporal.name, "medicion.db")
     proyecto = servicio.Project_Streaming()
@@ -61,7 +53,7 @@ def main():
     print("| Usuarios | Semilla | k | Aristas U-U | Densidad | Solo género | Solo películas | Ambos | Componentes | Mayor | Aislados |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for cantidad, semilla in POBLACIONES:
-        with contextlib.redirect_stdout(io.StringIO()):  # silencia avisos del generador
+        with contextlib.redirect_stdout(io.StringIO()):
             proyecto.generar(cantidad, semilla)
         usuarios = datos_usuarios(proyecto)
         for k in VALORES_K:

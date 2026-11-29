@@ -1,6 +1,5 @@
 import { agregarVista, parametrosSesion } from './sesion'
 
-// Todas las peticiones llevan la sesión del navegador (ver sesion.js)
 async function pedir(url, opciones) {
   const sesion = parametrosSesion()
   if (sesion) url += (url.includes('?') ? '&' : '?') + sesion

@@ -5,8 +5,6 @@ import MovieCard from './MovieCard'
 import MovieModal from './MovieModal'
 import CargandoEsfera from './CargandoEsfera'
 
-// Todas las películas que vio el usuario, agrupadas por género
-// (del género que más vio al que menos; dentro, de la más reciente a la más antigua)
 export default function Historial({ perfilId, onVolver }) {
   const [detalle, setDetalle] = useState(null)
   const [seleccion, setSeleccion] = useState(null)

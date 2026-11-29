@@ -1,9 +1,6 @@
 import { colorGenero } from '../colores'
 import Avatar from './Avatar'
 
-// Tarjeta del usuario: vistas, conexiones y cuántas películas vio de cada género.
-// Se usa en el perfil (Inicio) y en "Ya las viste" de Explorar, así al ver una
-// película en cualquiera de los dos se actualiza igual.
 export default function PerfilTarjeta({ detalle, onHistorial, onConexiones, className = '' }) {
   const maximo = Math.max(1, ...Object.values(detalle.generos))
   return (
@@ -16,7 +13,6 @@ export default function PerfilTarjeta({ detalle, onHistorial, onConexiones, clas
         </div>
         <div className="estadisticas">
           <button type="button" onClick={onHistorial} title="Ver todas sus películas vistas por género">
-            {/* key: al cambiar el número se repite la animación */}
             <b key={detalle.cantidad_vistas} className="numero-cambia">{detalle.cantidad_vistas}</b><span>vistas</span>
           </button>
           <button type="button" onClick={onConexiones} title="Ver sus conexiones como sub-grafo">

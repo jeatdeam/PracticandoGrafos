@@ -8,8 +8,6 @@ from contextlib import contextmanager
 import pandas as pd
 from faker import Faker
 
-# El backend es autocontenido (usuario.py y el CSV viven en backend/)
-# para que Vercel los incluya al desplegar el servicio.
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, CARPETA)
 from usuario import Usuario  # noqa: E402
@@ -27,12 +25,11 @@ CANTIDAD_USUARIOS = 25
 MIN_USUARIOS, MAX_USUARIOS = 2, 300
 CANTIDAD_PELICULAS_VISTAS = 100
 PELICULAS_A_RECOMENDAR = 5
-PELICULAS_POR_FILA = 10  # filas "Más de tu director", "Más de tu actor" y "Populares"
+PELICULAS_POR_FILA = 10
 SIN_GENERO = "sin peliculas vistas"
 CAMPOS_BUSQUEDA = ["titulo", "director", "actores"]
-MIN_DIRECTORES_SUGERIDOS = 3  # la lista de la búsqueda siempre muestra al menos 3 directores
+MIN_DIRECTORES_SUGERIDOS = 3
 
-# En Vercel solo /tmp es escribible (y no es persistente entre instancias)
 CARPETA_BD = "/tmp" if os.environ.get("VERCEL") else CARPETA
 RUTA_BD = os.path.join(CARPETA_BD, "streaming.db")
 
@@ -57,11 +54,8 @@ def pelicula_a_json(pelicula):
     }
 
 
-# ------------------------------- Base de datos -------------------------------
-
 @contextmanager
 def conectar():
-    """Abre la base, confirma los cambios al terminar y la cierra."""
     con = sqlite3.connect(RUTA_BD)
     con.execute("PRAGMA foreign_keys = ON")
     try:
@@ -91,26 +85,21 @@ def crear_tablas():
         )
 
 
+# Servicio principal
 class Project_Streaming:
 
     def __init__(self):
         self.usuarios_registrados = {}
-        self.grafo = {}            # vista de usuarios: id -> [ids conectados]
-        self.grafo_completo = None  # grafo único (usuarios + películas), ver grafo.py
-        # Vista por género (solo para dibujar y recorrer): usuarios unidos solo si
-        # comparten género favorito, así cada género queda como una figura aparte
-        self.grafo_genero = None    # Grafo con nodos de usuario y aristas de mismo género
-        self.vecinos_genero = {}    # id -> [ids del mismo género favorito]
+        self.grafo = {}
+        self.grafo_completo = None
+        self.grafo_genero = None
+        self.vecinos_genero = {}
         self.recomendaciones = {}
-        self.filas_extra = {}       # id -> filas por director, actor y popularidad
-        # Sesión del navegador (cantidad, semilla, vistas agregadas) con la que se
-        # construyó el estado actual; None = modo local, estado guardado en SQLite
+        self.filas_extra = {}
         self.sesion = None
         crear_tablas()
 
     def iniciar(self):
-        """Carga los usuarios guardados. Si la base está vacía, el frontend
-        pregunta cuántos generar."""
         self.cargar()
 
     def generar(self, cantidad=CANTIDAD_USUARIOS, semilla=None):
@@ -121,27 +110,15 @@ class Project_Streaming:
         self.asignar_peliculas()
         self.guardar()
         self.actualizar()
-        self.sesion = None  # modo local: el estado vuelve a ser el de la base
+        self.sesion = None
 
+    # Sesión del navegador
     def asegurar_sesion(self, cantidad, semilla, vistas):
-        """Deja el estado igual a la sesión que envía el navegador.
-
-        En Vercel hay varias copias (instancias) del backend que no comparten
-        memoria ni base de datos. Por eso el navegador guarda su sesión
-        (cantidad de usuarios, semilla y las películas que marcó como vistas) y
-        la envía en cada petición. Con la misma semilla, random genera siempre
-        los mismos usuarios y vistas, así que cualquier instancia reconstruye
-        exactamente el mismo grafo.
-
-        vistas: lista de (id_usuario, movie_id) en el orden en que se marcaron.
-        Si es la misma sesión y solo hay vistas nuevas al final, se agregan
-        esas; si cambió la cantidad o la semilla, se genera todo de nuevo.
-        """
         if self.sesion is not None and self.sesion[:2] == (cantidad, semilla) \
                 and vistas[:len(self.sesion[2])] == self.sesion[2]:
             nuevas = vistas[len(self.sesion[2]):]
             if not nuevas:
-                return  # ya está construida
+                return
         else:
             random.seed(semilla)
             Faker.seed(semilla)
@@ -156,7 +133,6 @@ class Project_Streaming:
         self.sesion = (cantidad, semilla, list(vistas))
 
     def actualizar(self):
-        """Recalcula géneros favoritos, grafo y recomendaciones."""
         for usuario in self.usuarios_registrados.values():
             usuario.obtener_generos_vistos()
         self.generar_grafo()
@@ -210,7 +186,6 @@ class Project_Streaming:
         return True
 
     def ver_pelicula(self, id_usuario, movie_id):
-        """Registra que el usuario vio la película, la guarda en la base y actualiza el grafo."""
         usuario = self.usuarios_registrados[id_usuario]
         genero_anterior = usuario.get_generoFav()
         cantidad_antes = len(usuario.get_peliculasVistas())
@@ -220,14 +195,12 @@ class Project_Streaming:
 
         if nueva:
             if self.sesion is None:
-                # Modo local: se guarda en la base
                 with conectar() as con:
                     con.execute(
                         "INSERT OR IGNORE INTO vistas (usuario_id, movie_id) VALUES (?, ?)",
                         (id_usuario, movie_id),
                     )
             else:
-                # Modo sesión: el navegador agregará esta vista a su sesión
                 self.sesion[2].append((id_usuario, movie_id))
             self.actualizar()
 
@@ -237,9 +210,8 @@ class Project_Streaming:
             "usuario": self.detalle_usuario(id_usuario),
         }
 
+    # Generación del grafo
     def generar_grafo(self):
-        """Construye el grafo único (usuarios + 1500 películas). Dos usuarios se
-        conectan si comparten género favorito válido o películas vistas."""
         usuarios = {
             id_usuario: {
                 "nombre": u.nombre,
@@ -249,16 +221,10 @@ class Project_Streaming:
             for id_usuario, u in self.usuarios_registrados.items()
         }
         self.grafo_completo = construir_grafo(peliculas_por_id.values(), usuarios)
-        # Vista filtrada del mismo grafo: solo aristas usuario-usuario
         self.grafo = {u: self.grafo_completo.usuarios_conectados(u) for u in self.usuarios_registrados}
         self.generar_grafo_genero()
 
     def generar_grafo_genero(self):
-        """Vista por género del grafo único: los mismos usuarios, pero solo las
-        aristas usuario-usuario que tienen el motivo "genero". Es la que se dibuja
-        (grafo completo y sub-grafo) y la que recorren BFS y DFS en la animación,
-        para que cada género sea una figura separada. Las recomendaciones y
-        Kruskal siguen usando el grafo único completo."""
         self.grafo_genero = Grafo()
         for u in self.usuarios_registrados:
             self.grafo_genero.agregar_nodo(nodo_usuario(u), tipo=TIPO_USUARIO, id=u)
@@ -270,25 +236,19 @@ class Project_Streaming:
         self.vecinos_genero = {u: self.grafo_genero.usuarios_conectados(u) for u in self.usuarios_registrados}
 
     def conexion(self, id_1, id_2):
-        """Motivos y películas comunes de la arista usuario-usuario."""
         return self.grafo_completo.arista(nodo_usuario(id_1), nodo_usuario(id_2))
 
     def resumen(self):
-        """Conteo verificable de vértices y aristas del grafo construido."""
-        if self.grafo_completo is None:  # base vacía: aún no se generó nada
+        if self.grafo_completo is None:
             self.generar_grafo()
         return self.grafo_completo.conteo()
 
     def generar_recomendaciones(self):
-        """Descarta las recomendaciones guardadas: el grafo cambió. Se vuelven a
-        calcular con BFS solo cuando se pide un perfil (recomendaciones_de)."""
         self.recomendaciones = {}
         self.filas_extra = {}
 
+    # Recomendaciones
     def recomendaciones_de(self, id_usuario):
-        """Recomendaciones del usuario con BFS, repartidas por sus géneros:
-        3 del favorito y el resto de los que más vio después
-        (recorridos.recomendar_por_generos)."""
         if id_usuario not in self.recomendaciones:
             self.recomendaciones[id_usuario] = recomendar_por_generos(
                 self.grafo_completo, id_usuario, PELICULAS_A_RECOMENDAR
@@ -296,9 +256,6 @@ class Project_Streaming:
         return self.recomendaciones[id_usuario]
 
     def filas_extra_de(self, id_usuario):
-        """Recomendaciones por director favorito, actor favorito y popularidad
-        (recorridos.recomendar_por_atributo y recomendar_populares). Se guardan
-        hasta que el grafo cambie, igual que las del BFS."""
         if id_usuario not in self.filas_extra:
             por_director = recomendar_por_atributo(self.grafo_completo, id_usuario, "director", PELICULAS_POR_FILA)
             por_actor = recomendar_por_atributo(self.grafo_completo, id_usuario, "actores", PELICULAS_POR_FILA)
@@ -321,8 +278,6 @@ class Project_Streaming:
         return self.filas_extra[id_usuario]
 
     def recomendacion_a_json(self, recomendacion):
-        """Película recomendada + por qué: origen, puntaje y el camino del BFS
-        (usuario -> película en común -> otro usuario -> película)."""
         explicacion = None
         if recomendacion["origen"] == "bfs":
             _, pelicula_comun, vecino, _ = recomendacion["camino"]
@@ -338,12 +293,8 @@ class Project_Streaming:
             "explicacion": explicacion,
         }
 
-    # ------------------------- Serialización para la API -------------------------
 
     def catalogo(self, genero=None, busqueda=None, desde=0, limite=40, sin_vistas_de=None, campo=None):
-        """Página del catálogo. Con sin_vistas_de (id de usuario) se quitan las
-        películas que ese usuario ya vio (en Explorar pasan a "Ya las viste").
-        campo limita la búsqueda a "titulo", "director" o "actores" (None = los tres)."""
         filtradas = datos
         if sin_vistas_de in self.usuarios_registrados:
             vistas = {p["movie_id"] for p in self.usuarios_registrados[sin_vistas_de].get_peliculasVistas()}
@@ -365,14 +316,6 @@ class Project_Streaming:
         }
 
     def sugerencias(self, texto="", campo=None, id_usuario=None, limite=8):
-        """Sugerencias para la lista desplegable de la búsqueda.
-
-        Cada una: {"texto", "campo", "recomendado"}. Se ordenan primero las que
-        empiezan con el texto, luego por cuántas películas de ese director/actor
-        vio el usuario y luego alfabéticamente. Si coinciden menos de 3
-        directores (y se busca en todo o en director), se completa con los
-        directores que más vio el usuario, marcados como recomendados.
-        """
         texto = (texto or "").strip().lower()
         usuario = self.usuarios_registrados.get(id_usuario)
         vistas = usuario.get_peliculasVistas() if usuario else []
@@ -401,7 +344,6 @@ class Project_Streaming:
             tope = limite if campo == "director" else MIN_DIRECTORES_SUGERIDOS
             resultado += [{"texto": d, "campo": "director", "recomendado": False} for d in directores[:tope]]
             if len(resultado) < MIN_DIRECTORES_SUGERIDOS:
-                # Completa con los directores que más vio (o los más frecuentes del catálogo)
                 frecuentes = datos["director"].value_counts().to_dict()
                 elegidos = {s["texto"] for s in resultado}
                 resto = sorted(
@@ -438,7 +380,6 @@ class Project_Streaming:
             conteo[p["genero"]] = conteo.get(p["genero"], 0) + 1
         return {
             **self.usuario_a_json(id_usuario),
-            # Las más recientes primero
             "peliculas_vistas": [pelicula_a_json(p) for p in reversed(usuario.get_peliculasVistas())],
             "recomendadas": [self.recomendacion_a_json(r) for r in self.recomendaciones_de(id_usuario)],
             **self.filas_extra_de(id_usuario),
@@ -454,12 +395,6 @@ class Project_Streaming:
         }
 
     def grafo_json(self, nodos_usuario=None, vecinos=None):
-        """Vista por género para el frontend: usuarios unidos solo si comparten
-        género favorito, así cada género queda como una figura separada. Los
-        nodos "g:<género>" son el centro de cada figura (agrupadores visuales, no
-        vértices del grafo). Si se pasa una lista de nodos, devuelve solo ese
-        sub-grafo. vecinos (id -> ids) elige qué aristas dibujar; por defecto,
-        las de mismo género."""
         ids = list(self.usuarios_registrados) if nodos_usuario is None else nodos_usuario
         vecinos = self.vecinos_genero if vecinos is None else vecinos
         nodos, aristas, agregadas, generos = [], [], set(), set()
@@ -487,21 +422,15 @@ class Project_Streaming:
         return {"nodes": nodos, "links": aristas}
 
     def sub_grafo_json(self, id_usuario):
-        """El usuario, su género favorito y sus colegas de ese mismo género."""
         return self.grafo_json([id_usuario] + self.vecinos_genero[id_usuario])
 
     def conexiones_json(self, id_usuario):
-        """Sub-grafo de todas las conexiones del usuario en el grafo único (por
-        género o por películas en común): él en el centro, unido a cada vecino."""
         conectados = self.grafo[id_usuario]
         vecinos = {id_usuario: conectados, **{v: [id_usuario] for v in conectados}}
         return self.grafo_json([id_usuario] + conectados, vecinos)
 
     def kruskal(self):
-        """Red simplificada: bosque de expansión mínima (Kruskal + UFDS, mst.py)
-        de la vista de usuarios, junto con las componentes que da DFS para
-        comprobar que coinciden con el número de árboles."""
-        if self.grafo_completo is None:  # base vacía: aún no se generó nada
+        if self.grafo_completo is None:
             self.generar_grafo()
         bosque = bosque_expansion_minima(self.grafo_completo)
         componentes = componentes_usuarios(self.grafo_completo)
@@ -514,10 +443,7 @@ class Project_Streaming:
         }
 
     def recorrido(self, tipo, inicio, todo=False):
-        """Pasos de un BFS o DFS para la animación paso a paso, sobre la vista por
-        género: recorre el sub-grafo (la figura del género) del usuario inicial,
-        no todo el grafo. Usa los algoritmos de recorridos.py."""
-        if self.grafo_genero is None:  # base vacía: aún no se generó nada
+        if self.grafo_genero is None:
             self.generar_grafo()
         datos = recorrido_pasos(self.grafo_genero, tipo, inicio, todo)
         datos["genero"] = self.usuarios_registrados[inicio].genero_preferido or SIN_GENERO

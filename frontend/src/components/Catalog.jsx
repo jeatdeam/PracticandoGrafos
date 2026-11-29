@@ -7,7 +7,6 @@ import PerfilTarjeta from './PerfilTarjeta'
 
 const POR_PAGINA = 40
 
-// Mismo filtro que el backend (título, director o actor) para la sección "Ya las viste"
 const coincide = (p, genero, busqueda, campo) => {
   if (genero && p.genero !== genero) return false
   if (!busqueda) return true
@@ -18,9 +17,7 @@ const coincide = (p, genero, busqueda, campo) => {
 
 const NOMBRE_CAMPO = { titulo: 'título', director: 'director', actores: 'actor' }
 
-// La búsqueda (texto y campo) viene de la barra de arriba
 export default function Catalog({ perfilId, busqueda: { texto, campo }, onVisto, onHistorial, onConexiones }) {
-  // Detalle del usuario (su tarjeta) e historial, de la más reciente a la más antigua
   const [detalle, setDetalle] = useState(null)
   const vistas = detalle?.peliculas_vistas ?? []
   const [generos, setGeneros] = useState([])
@@ -34,13 +31,11 @@ export default function Catalog({ perfilId, busqueda: { texto, campo }, onVisto,
     api.usuario(perfilId).then(setDetalle)
   }, [perfilId])
 
-  // Espera a que el usuario deje de escribir antes de buscar
   useEffect(() => {
     const t = setTimeout(() => setBusqueda(texto.trim()), 300)
     return () => clearTimeout(t)
   }, [texto])
 
-  // El backend ya quita las que vio este usuario
   useEffect(() => {
     api.peliculas({ genero, q: busqueda, campo, limite: POR_PAGINA, sinVistasDe: perfilId }).then((r) => {
       setPeliculas(r.peliculas)
@@ -59,7 +54,6 @@ export default function Catalog({ perfilId, busqueda: { texto, campo }, onVisto,
 
   const ver = async (pelicula) => {
     const resultado = await api.ver(perfilId, pelicula.id)
-    // Queda en su historial: sale de Explorar y pasa a "Ya las viste"
     setDetalle(resultado.usuario)
     if (resultado.nueva) {
       setPeliculas((actuales) => actuales.filter((p) => p.id !== pelicula.id))
@@ -114,7 +108,6 @@ export default function Catalog({ perfilId, busqueda: { texto, campo }, onVisto,
         <section className="catalogo-vistas">
           <h2>Ya las viste <span className="fila-cantidad">{vistasFiltradas.length}</span></h2>
           <div className="catalogo-vistas-cuerpo">
-            {/* Misma tarjeta que en el perfil: se actualiza al ver una película */}
             <PerfilTarjeta detalle={detalle} onHistorial={onHistorial} onConexiones={onConexiones} className="catalogo-perfil" />
             {vistasFiltradas.length > 0 ? (
               <div className="catalogo-grid">

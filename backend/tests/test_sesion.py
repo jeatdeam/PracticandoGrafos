@@ -1,8 +1,3 @@
-"""Sesión del navegador: cualquier instancia del backend reconstruye el mismo estado.
-
-Simula dos instancias de Vercel con dos objetos Project_Streaming distintos que
-reciben la misma sesión (cantidad, semilla, vistas). Usa bases SQLite temporales.
-"""
 import contextlib
 import importlib.util
 import io
@@ -68,8 +63,8 @@ class TestSesion(unittest.TestCase):
         nueva = next(m for m in self.servicio.peliculas_por_id if m not in vistas_0)
 
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertTrue(a.ver_pelicula(0, nueva)["nueva"])   # el navegador la agrega a su sesión
-        self.asegurar(b, 12, 7, [(0, nueva)])                    # siguiente petición, otra instancia
+            self.assertTrue(a.ver_pelicula(0, nueva)["nueva"])
+        self.asegurar(b, 12, 7, [(0, nueva)])
         self.assertEqual(self.estado(a), self.estado(b))
         self.assertIn(nueva, {p["movie_id"] for p in b.usuarios_registrados[0].get_peliculasVistas()})
 
